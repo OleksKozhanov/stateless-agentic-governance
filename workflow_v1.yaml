@@ -1,0 +1,118 @@
+# ==============================================================================
+# Stateless Agentic AI Integration & Governance Middleware
+# Declarative DAG Workflow Specification — Reference Schema (v1.0)
+#
+# Sanitized public reference manifest (zero credentials, tenant IDs, or
+# proprietary endpoints). Version-controlled in Git to enforce deterministic,
+# replayable, model-agnostic AI workflows aligned with NIST AI RMF 1.0.
+# ==============================================================================
+
+schema_version: "1.0"
+workflow_id: "kllc-midmarket-doc-synthesis-v1"
+governance_profile: "nist-ai-rmf-tier2"
+
+# ------------------------------------------------------------------------------
+# Plane 1: Stateless Integration Gateway (SIG) — Upstream PII & Retention Policy
+# ------------------------------------------------------------------------------
+stateless_gateway:
+  pii_redaction_enabled: true
+  classification_engines:
+    - "deterministic_regex"
+    - "ner_entity_classifier"
+  redaction_categories:
+    - "PII"                      # SSNs, emails, phone numbers, personal names
+    - "PCI"                      # Payment card / financial account identifiers
+    - "COMMERCIAL_CONFIDENTIAL"  # Proprietary pricing, vendor rates, contract IDs
+  token_vault:
+    storage: "encrypted_volatile_ram"   # Never persisted to disk or external store
+    token_ttl_seconds: 90               # Must remain strictly < 120s; purged on response
+    purge_on_completion: true
+  zero_data_retention_header: true
+  rehydrate_only_after_verification: true
+
+# ------------------------------------------------------------------------------
+# Plane 3: Model-Agnostic Adapter Plane — Logical Provider Pools & Failover
+# ------------------------------------------------------------------------------
+adapter_pools:
+  primary_reasoning_pool:
+    # Swappable foundation model backends without workflow or application rewrites
+    primary: "vertex-gemini"            # Placeholder logical provider key
+    failover_order:
+      - "azure-gpt"
+      - "bedrock-claude"
+    enforce_zero_retention: true
+    timeout_ms: 15000
+
+  independent_evaluator_pool:
+    # Decoupled evaluator isolated from the generating model's context/history
+    primary: "bedrock-claude"
+    failover_order:
+      - "vertex-gemini"
+      - "azure-gpt"
+    enforce_zero_retention: true
+    timeout_ms: 10000
+
+# ------------------------------------------------------------------------------
+# Plane 2 & Plane 4: Declarative DAG Execution State Machine & Verification
+# ------------------------------------------------------------------------------
+nodes:
+  # Stage 1: Deterministic retrieval (SQL / ERP / CRM lookups isolated from LLM)
+  - id: "node_01_deterministic_retrieval"
+    type: "deterministic_tool"
+    connector: "bigquery_sql_readonly"  # Swappable: postgres_readonly | snowflake_readonly | erp_api_readonly
+    read_only: true
+    timeout_ms: 4000
+    max_retries: 1
+    on_error: "reject_and_log"
+    next: "node_02_semantic_reasoning"
+
+  # Stage 2: Bounded probabilistic synthesis over tokenized, grounded inputs
+  - id: "node_02_semantic_reasoning"
+    type: "llm_invocation"
+    adapter_profile: "primary_reasoning_pool"  # Swappable: vertex-gemini | azure-gpt | bedrock-claude
+    generation_params:
+      temperature: 0.0
+      max_output_tokens: 1500
+      response_mime_type: "application/json"
+    output_schema_ref: "schemas/structured_proposal_v1.json"  # Replace with target JSON Schema path
+    max_retries: 2
+    on_retry_exhausted: "reject_and_log"
+    next: "node_03_independent_verification"
+
+  # Stage 3: 3-tier independent verification & confidence-gated routing
+  - id: "node_03_independent_verification"
+    type: "verification_guardrail"
+    checks:
+      - "json_schema_strict"                 # Tier 1: Deterministic schema & boundary checks
+      - "source_grounding_citation_match"    # Tier 1: Exact-match cross-check against retrieved records
+      - "llm_as_a_judge_consistency"         # Tier 2: Independent rubric scoring (0.00 - 1.00)
+    judge_adapter_profile: "independent_evaluator_pool"
+    judge_rubric_dimensions:
+      - "faithfulness_to_grounded_context"
+      - "policy_compliance_adherence"
+      - "logical_completeness"
+    routing_thresholds:
+      auto_approve_min_confidence: 0.92      # Tier 3 High: >= 0.92 -> Auto-commit / batch confirm
+      hitl_escalation_band: [0.65, 0.91]     # Tier 3 Medium: 0.65..0.91 -> Side-by-side HITL queue
+      hard_reject_below: 0.65                # Tier 3 Low: < 0.65 -> Hard-block & exception alert
+    routing_actions:
+      on_auto_approve: "rehydrate_and_commit"
+      on_hitl_escalation: "route_to_hitl_queue"
+      on_hard_reject: "hard_block_and_log_exception"
+
+# ------------------------------------------------------------------------------
+# Immutable Audit, Replay & Continuous Calibration Telemetry
+# ------------------------------------------------------------------------------
+audit_telemetry:
+  emit_node_snapshots: true
+  snapshot_fields:
+    - "trace_id"
+    - "node_id"
+    - "input_hash"
+    - "output_hash"
+    - "model_version"
+    - "confidence_score"
+    - "routing_decision"
+  store_raw_pii_in_logs: false
+  capture_hitl_overrides_to_golden_dataset: true
+  anonymize_golden_dataset: true
