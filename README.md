@@ -116,6 +116,7 @@ A three-tier verification pipeline prevents self-verification bias before any ou
 | [`README.md`](./README.md) | Concise summary of the v1.0 Reference Architecture and four microservice planes |
 | [`workflow_v1.yaml`](./workflow_v1.yaml) | Sanitized, declarative DAG workflow specification demonstrating SIG controls, deterministic/probabilistic partitioning, model-agnostic routing, and 3-tier verification thresholds |
 | [`NIST_AI_RMF_1.0_CHECKLIST.md`](./NIST_AI_RMF_1.0_CHECKLIST.md) | Engineering-verifiable compliance mapping checklist aligned to NIST AI RMF 1.0 (`GOVERN`, `MAP`, `MEASURE`, `MANAGE`) |
+| [`LICENSE`](./LICENSE) | Apache License 2.0 governing open-standard use and redistribution |
 
 ---
 
@@ -125,4 +126,4 @@ This repository publishes the open-standard architectural artifacts (Reference A
 
 - **Organization**: Kozhanov LLC ([www.kozhanov.com](https://www.kozhanov.com))
 - **Contact**: `principal@kozhanov.com`
-- **Copyright**: © 2025–2026 Kozhanov LLC. All Rights Reserved.
+- **License**: Copyright © 2025–2026 Kozhanov LLC — Licensed under the [Apache License, Version 2.0](./LICENSE)
